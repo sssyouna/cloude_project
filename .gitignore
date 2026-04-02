@@ -1,0 +1,29 @@
+# Environment variables (contains sensitive data)
+.env
+
+# Docker volumes
+pg_data/
+n8n_data/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Backup files (optional - you might want to keep these)
+backups/*.sql
+backups/*.dump
