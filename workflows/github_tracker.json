@@ -1,0 +1,181 @@
+{
+  "name": "GitHub Issue Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "github-issues",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "issue_id",
+              "value": "={{ $json.issue.id }}"
+            },
+            {
+              "name": "title",
+              "value": "={{ $json.issue.title }}"
+            },
+            {
+              "name": "url",
+              "value": "={{ $json.issue.html_url }}"
+            },
+            {
+              "name": "repository",
+              "value": "={{ $json.repository.full_name }}"
+            },
+            {
+              "name": "labels",
+              "value": "={{ $json.issue.labels.map(l => l.name).join(', ') }}"
+            },
+            {
+              "name": "state",
+              "value": "={{ $json.issue.state }}"
+            },
+            {
+              "name": "created_by",
+              "value": "={{ $json.issue.user.login }}"
+            },
+            {
+              "name": "created_at",
+              "value": "={{ $json.issue.created_at }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set",
+      "name": "Set",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "github_issues",
+        "columns": "issue_id,title,issue_url,repository,labels,state,created_by,created_at",
+        "values": "={{ $json.issue_id }},{{ $json.title }},{{ $json.url }},{{ $json.repository }},{{ $json.labels }},{{ $json.state }},{{ $json.created_by }},{{ $json.created_at }}"
+      },
+      "id": "postgres-insert",
+      "name": "PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [440, 300],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "🐛 New Issue in {{ $json.repository }}\nTitle: {{ $json.title }}\nAuthor: {{ $json.created_by }}\nLink: {{ $json.url }}\nLabels: {{ $json.labels }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "slack-notification",
+      "name": "Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [660, 300],
+      "credentials": {
+        "slackApiToken": {
+          "id": "1",
+          "name": "Slack API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "responses": {
+          "responseCode": {
+            "value": 200
+          }
+        },
+        "options": {
+          "responseBody": "{\"status\": \"received\"}"
+        }
+      },
+      "id": "respond-to-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [880, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-03-28T00:00:00.000Z",
+  "versionId": "github-tracker-v1"
+}

@@ -1,0 +1,160 @@
+{
+  "name": "New User Welcome Flow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-user",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "user_registrations",
+        "columns": "user_id,name,email,plan_type,registered_at,welcome_email_sent,team_notified",
+        "values": "={{ $json.user_id }},{{ $json.name }},{{ $json.email }},{{ $json.plan }},{{ new Date().toISOString() }},true,true"
+      },
+      "id": "postgres-insert",
+      "name": "PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [220, 300],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "to": "={{ $json.email }}",
+        "subject": "Welcome to Our Platform, {{ $json.name }}! 🎉",
+        "messageType": "html",
+        "message": "<h1>Welcome, {{ $json.name }}! 🎉</h1>\n<p>Thank you for joining us!</p>\n<p>Your plan: <strong>{{ $json.plan }}</strong></p>\n<p>Get started: <a href=\"https://yourapp.com/dashboard\" style=\"background-color: #4CAF50; color: white; padding: 14px 20px; text-decoration: none; border-radius: 4px;\">Go to Dashboard</a></p>\n<p>If you have any questions, feel free to reach out to our support team.</p>\n<p>Best regards,<br>The Team</p>"
+      },
+      "id": "gmail-welcome",
+      "name": "Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [440, 200],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1",
+          "name": "Gmail OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "🎉 New {{ $json.plan }} signup!\n\nName: {{ $json.name }}\nEmail: {{ $json.email }}\nPlan: {{ $json.plan }}\nTime: {{ new Date().toLocaleString() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "slack-notification",
+      "name": "Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [440, 400],
+      "credentials": {
+        "slackApiToken": {
+          "id": "1",
+          "name": "Slack API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "responses": {
+          "responseCode": {
+            "value": 200
+          }
+        },
+        "options": {
+          "responseBody": "{\"status\": \"success\", \"message\": \"Welcome email sent!\"}"
+        }
+      },
+      "id": "respond-to-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [660, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "Gmail",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-03-28T00:00:00.000Z",
+  "versionId": "welcome-flow-v1"
+}

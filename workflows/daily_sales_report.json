@@ -1,0 +1,176 @@
+{
+  "name": "Daily Sales Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        },
+        "specificTime": "18:00"
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  COUNT(*) as total_orders,\n  SUM(amount) as total_revenue,\n  AVG(amount) as average_order,\n  MAX(amount) as max_order,\n  MIN(amount) as min_order\nFROM daily_sales \nWHERE sale_date = CURRENT_DATE",
+        "options": {}
+      },
+      "id": "postgres-query",
+      "name": "PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [220, 300],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "report_date",
+              "value": "={{ new Date().toLocaleDateString() }}"
+            }
+          ],
+          "number": [
+            {
+              "name": "total_orders",
+              "value": "={{ $json.total_orders }}"
+            },
+            {
+              "name": "total_revenue",
+              "value": "={{ parseFloat($json.total_revenue).toFixed(2) }}"
+            },
+            {
+              "name": "average_order",
+              "value": "={{ parseFloat($json.average_order).toFixed(2) }}"
+            },
+            {
+              "name": "max_order",
+              "value": "={{ parseFloat($json.max_order).toFixed(2) }}"
+            },
+            {
+              "name": "min_order",
+              "value": "={{ parseFloat($json.min_order).toFixed(2) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set",
+      "name": "Set",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "📊 Daily Sales Report - {{ $json.report_date }}\n\nTotal Orders: {{ $json.total_orders }}\nTotal Revenue: €{{ $json.total_revenue }}\nAverage Order: €{{ $json.average_order }}\nHighest: €{{ $json.max_order }}\nLowest: €{{ $json.min_order }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "slack-notification",
+      "name": "Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [660, 200],
+      "credentials": {
+        "slackApiToken": {
+          "id": "1",
+          "name": "Slack API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "to": "manager@company.com",
+        "subject": "Daily Sales Report - {{ $json.report_date }}",
+        "messageType": "html",
+        "message": "<h1>Daily Sales Report</h1>\n<p><strong>Date:</strong> {{ $json.report_date }}</p>\n<table border=\"1\" cellpadding=\"10\">\n  <tr><th>Metric</th><th>Value</th></tr>\n  <tr><td>Total Orders</td><td>{{ $json.total_orders }}</td></tr>\n  <tr><td>Total Revenue</td><td>€{{ $json.total_revenue }}</td></tr>\n  <tr><td>Average Order</td><td>€{{ $json.average_order }}</td></tr>\n  <tr><td>Highest Order</td><td>€{{ $json.max_order }}</td></tr>\n  <tr><td>Lowest Order</td><td>€{{ $json.min_order }}</td></tr>\n</table>\n<p>Best regards,<br>Automated Reporting System</p>"
+      },
+      "id": "gmail-report",
+      "name": "Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [660, 400],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1",
+          "name": "Gmail OAuth2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set": {
+      "main": [
+        [
+          {
+            "node": "Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-03-28T00:00:00.000Z",
+  "versionId": "daily-sales-v1"
+}
